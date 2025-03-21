@@ -226,7 +226,7 @@ PKW_TABLE:
     .byte "RUN", 0
     .byte "NEW", 0
     .byte "EXIT", 0
-    .byte "REM ", 0
+    .byte "REM", 0
     .byte "THEN ", 0
 
 PFN_TABLE:

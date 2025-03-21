@@ -196,11 +196,7 @@ DELETE_NODE_AT_PTR:
     sta SCR_WORK+1
 
     jsr NODE_LEN
-    ; SCR_LEN now holds total node size; save to SCR_NLEN
-    lda SCR_LEN
-    sta SCR_NLEN
-    lda SCR_LEN+1
-    sta SCR_NLEN+1
+    ; SCR_LEN now holds total node size
 
     ; Adjust following pointers: FIX_NEXT_SUB(SCR_PTR, SCR_LEN)
     jsr FIX_NEXT_SUB
@@ -246,7 +242,84 @@ LINE_STORE:
     jmp @ls_done
 
 @ls_insert:
-    ; If line already exists, delete old line first
+    ; Calculate new node length (tokens start at MEM_TOKEN_BUF + 3)
+    lda #<(MEM_TOKEN_BUF + 3)
+    sta SCR_WORK
+    lda #>(MEM_TOKEN_BUF + 3)
+    sta SCR_WORK+1
+    jsr NODE_LEN
+    ; Save new node length to SCR_NLEN
+    lda SCR_LEN
+    sta SCR_NLEN
+    lda SCR_LEN+1
+    sta SCR_NLEN+1
+
+    ; Locate existing line (if any)
+    jsr LINE_FIND
+    cmp #0
+    beq @ls_check_add_capacity
+
+    ; Existing line found: compute old node length into SCR_TLEN
+    clc
+    lda SCR_PTR
+    adc #4
+    sta SCR_WORK
+    lda SCR_PTR+1
+    adc #0
+    sta SCR_WORK+1
+    jsr NODE_LEN
+    lda SCR_LEN
+    sta SCR_TLEN
+    lda SCR_LEN+1
+    sta SCR_TLEN+1
+
+    ; Projected end after replacement: MEM_PROG_END - old + new
+    sec
+    lda MEM_PROG_END
+    sbc SCR_TLEN
+    sta SCR_WORK
+    lda MEM_PROG_END+1
+    sbc SCR_TLEN+1
+    sta SCR_WORK+1
+    clc
+    lda SCR_WORK
+    adc SCR_NLEN
+    sta SCR_WORK
+    lda SCR_WORK+1
+    adc SCR_NLEN+1
+    sta SCR_WORK+1
+    jmp @ls_check_capacity
+
+@ls_check_add_capacity:
+    clc
+    lda MEM_PROG_END
+    adc SCR_NLEN
+    sta SCR_WORK
+    lda MEM_PROG_END+1
+    adc SCR_NLEN+1
+    sta SCR_WORK+1
+
+@ls_check_capacity:
+    ; Compare SCR_WORK with MEM_PROG_LIMIT
+    lda SCR_WORK+1
+    cmp MEM_PROG_LIMIT+1
+    bne :+
+    lda SCR_WORK
+    cmp MEM_PROG_LIMIT
+:
+    bcc @ls_capacity_ok
+    beq @ls_capacity_ok
+
+    ; Out of memory! Existing line (if any) is preserved
+    lda #<MSG_OUT_OF_MEM
+    sta SCR_PTR
+    lda #>MSG_OUT_OF_MEM
+    sta SCR_PTR+1
+    jsr PRINT_STR
+    jmp @ls_done
+
+@ls_capacity_ok:
+    ; Delete old line now that capacity is confirmed
     jsr LINE_FIND
     cmp #0
     beq @ls_find_ins
@@ -261,46 +334,6 @@ LINE_STORE:
     lda SCR_PTR+1
     sta SCR_INS+1
 
-    ; Calculate node length (tokens start at MEM_TOKEN_BUF + 3)
-    lda #<(MEM_TOKEN_BUF + 3)
-    sta SCR_WORK
-    lda #>(MEM_TOKEN_BUF + 3)
-    sta SCR_WORK+1
-    jsr NODE_LEN
-    ; Save node length to SCR_NLEN
-    lda SCR_LEN
-    sta SCR_NLEN
-    lda SCR_LEN+1
-    sta SCR_NLEN+1
-
-    ; Check capacity: MEM_PROG_END + SCR_NLEN > MEM_PROG_LIMIT
-    clc
-    lda MEM_PROG_END
-    adc SCR_NLEN
-    sta SCR_WORK
-    lda MEM_PROG_END+1
-    adc SCR_NLEN+1
-    sta SCR_WORK+1
-
-    ; Compare SCR_WORK with MEM_PROG_LIMIT
-    lda SCR_WORK+1
-    cmp MEM_PROG_LIMIT+1
-    bne :+
-    lda SCR_WORK
-    cmp MEM_PROG_LIMIT
-:
-    bcc @ls_cap_ok
-    beq @ls_cap_ok
-
-    ; Out of memory!
-    lda #<MSG_OUT_OF_MEM
-    sta SCR_PTR
-    lda #>MSG_OUT_OF_MEM
-    sta SCR_PTR+1
-    jsr PRINT_STR
-    jmp @ls_done
-
-@ls_cap_ok:
     ; Adjust successor pointers: FIX_NEXT_ADD(SCR_INS, SCR_NLEN)
     lda SCR_INS
     sta SCR_PTR

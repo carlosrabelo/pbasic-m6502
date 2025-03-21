@@ -39,19 +39,32 @@ FILES=(
 
 TMP_ASM=$(mktemp /tmp/pbasic_XXXXXX.s)
 TMP_OBJ=$(mktemp /tmp/pbasic_XXXXXX.o)
-trap 'rm -f "$TMP_ASM" "$TMP_OBJ"' EXIT
+TMP_MAP=$(mktemp /tmp/pbasic_XXXXXX.map)
+trap 'rm -f "$TMP_ASM" "$TMP_OBJ" "$TMP_MAP"' EXIT
 
-# Concatenate files that exist
+# Concatenate all listed source files
 for f in "${FILES[@]}"; do
-    if [[ -f "$f" ]]; then
-        cat "$f" >> "$TMP_ASM"
-        echo "" >> "$TMP_ASM"
+    if [[ ! -f "$f" ]]; then
+        echo "Error: source file '$f' listed in .make/build.sh is missing" >&2
+        exit 1
     fi
+    cat "$f" >> "$TMP_ASM"
+    echo "" >> "$TMP_ASM"
 done
 
 if command -v ca65 >/dev/null 2>&1 && command -v ld65 >/dev/null 2>&1; then
     ca65 "$TMP_ASM" -o "$TMP_OBJ"
-    ld65 -C .make/pbasic.cfg "$TMP_OBJ" -o bin/pbasic.bin
+    ld65 -C .make/pbasic.cfg -m "$TMP_MAP" "$TMP_OBJ" -o bin/pbasic.bin
+
+    CODE_END=$(awk '$1 == "CODE" && $2 ~ /^[0-9A-Fa-f]+$/ { print $3; exit }' "$TMP_MAP")
+    if [[ -z "$CODE_END" ]]; then
+        echo "Error: unable to determine CODE segment end from linker map" >&2
+        exit 1
+    fi
+    if (( 16#$CODE_END > 16#3FFF )); then
+        echo "Error: CODE segment ends at \$$CODE_END, overlapping program memory at \$4000" >&2
+        exit 1
+    fi
 else
     echo "Error: ca65 or ld65 not found (please install cc65)" >&2
     exit 1

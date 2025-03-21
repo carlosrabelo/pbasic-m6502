@@ -213,14 +213,6 @@ READ_LINE:
     cpy #126
     bcs @read_char             ; Cap input at 126 characters
 
-    cmp #'a'
-    bcc @not_lower
-    cmp #'z'+1
-    bcs @not_lower
-    sec
-    sbc #32
-
-@not_lower:
     sta MEM_INPUT_BUF, y
     iny
     jmp @read_char

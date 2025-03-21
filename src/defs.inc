@@ -53,13 +53,19 @@ SCR_WORK_1      = $2A
 SCR_WORK_2      = $2B
 SCR_WORK_3      = $2C
 
+MEM_EXPR_ERR    = $2D   ; 1 byte:  expression syntax error flag (0 = ok, 1 = error)
+MEM_EXPR_DEPTH  = $2E   ; 1 byte:  EVAL_FACTOR recursion depth counter
+MEM_TOK_ERR     = $2F   ; 1 byte:  tokenizer numeric literal overflow flag
+LIST_START      = $30   ; 2 bytes: LIST range lower line number
+LIST_END        = $32   ; 2 bytes: LIST range upper line number
+
 ; ----------------------------------------------------------------------------
 ; Static RAM Buffers ($0200 - $07FF)
 ; ----------------------------------------------------------------------------
-MEM_INPUT_BUF   = $0200 ; 128 bytes (Raw line input buffer)
-MEM_TOKEN_BUF   = $0280 ; 160 bytes (Tokenized bytecode representation)
-MEM_VARS        = $0320 ; 104 bytes (26 variables A..Z, 4 bytes each)
-MEM_GOSUB_STK   = $0388 ; 32 bytes (16 frames of 2 bytes)
+MEM_INPUT_BUF   = $0200 ; 128 bytes ($0200-$027F, Raw line input buffer)
+MEM_TOKEN_BUF   = $0280 ; 384 bytes ($0280-$03FF, Tokenized bytecode representation)
+MEM_VARS        = $0400 ; 104 bytes ($0400-$0467, 26 variables A..Z, 4 bytes each)
+MEM_GOSUB_STK   = $0468 ; 32 bytes  ($0468-$0487, 16 frames of 2 bytes)
 
 ; ----------------------------------------------------------------------------
 ; Program Storage Area ($4000 - $7FFF)
@@ -102,3 +108,6 @@ TOK_NUMBER      = $C0   ; Followed by 2 bytes: <lo> <hi>
 TOK_STRING      = $C1   ; Enclosed between $C1 and $C1
 TOK_VAR_BASE    = $D0   ; Variables A..Z ($D0 - $E9)
 TOK_EOL         = $00   ; End of statement stream
+
+; Expression evaluator limits
+EXPR_MAX_DEPTH  = 32    ; Maximum nested EVAL_FACTOR recursion depth

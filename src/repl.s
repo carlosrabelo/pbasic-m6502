@@ -23,6 +23,10 @@ REPL:
 
     ; 4. Tokenize input line into MEM_TOKEN_BUF
     jsr TOKENIZE
+    lda MEM_TOK_ERR
+    beq :+
+    jmp REPL_SYNTAX_ERROR
+:
 
     ; 5. Initialize MEM_TOKEN_PTR to MEM_TOKEN_BUF
     lda #<MEM_TOKEN_BUF

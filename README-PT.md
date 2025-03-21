@@ -8,7 +8,7 @@ Interpretador BASIC de inteiros para o microprocessador MOS 6502.
 - Uso compacto de memória cabendo inteiramente em 64 KiB de espaço de endereçamento
 - REPL interativo com prompt, edição de linha e relatório de erros de sintaxe
 - Conjunto abrangente de comandos incluindo LET, PRINT, IF, GOTO, GOSUB, RETURN, INPUT, LIST, RUN, NEW, FREE, REM, END e EXIT
-- Aritmética de inteiros com sinal de 32 bits para expressões e armazenamento de variáveis
+- Adição e subtração com sinal de 32 bits para expressões e armazenamento de variáveis, com multiplicação, divisão e módulo (`%`) em 16 bits
 - Funções matemáticas e utilitárias embutidas incluindo ABS e números pseudoaleatórios via RND
 - Gerenciador de memória de programa em lista encadeada eficiente com inserção e exclusão dinâmica de linhas
 - Suporte a execução e verificação headless através do emulador Mojave m6502
@@ -16,7 +16,7 @@ Interpretador BASIC de inteiros para o microprocessador MOS 6502.
 ## Pré-requisitos
 
 - **cc65** (`ca65` e `ld65`) — necessário para montar e linkar os arquivos-fonte; instale via `apt install cc65`
-- **mojave** — emulador opcional necessário para executar e testar; instale a partir do [Mojave](https://github.com/carlos/mojave)
+- **mojave** — emulador opcional necessário para executar e testar; instale a partir do [Mojave](https://github.com/carlos/mojave) (os scripts usam `mojave-tty` como alternativa quando `mojave` não está disponível)
 
 ## Instalação
 

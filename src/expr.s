@@ -11,6 +11,20 @@
 ; ============================================================================
 
 EVAL_FACTOR:
+    inc MEM_EXPR_DEPTH
+    lda MEM_EXPR_DEPTH
+    cmp #EXPR_MAX_DEPTH + 1
+    bcc @ef_depth_ok
+    lda #1
+    sta MEM_EXPR_ERR
+    lda #0
+    sta SCR_ACC_0
+    sta SCR_ACC_1
+    sta SCR_ACC_2
+    sta SCR_ACC_3
+    jmp @ef_done
+
+@ef_depth_ok:
     ldy #0
     lda (MEM_TOKEN_PTR), y
 
@@ -25,12 +39,12 @@ EVAL_FACTOR:
     cmp #(TOK_VAR_BASE + 26)
     bcs @ef_not_var
 
-    ; Advance MEM_TOKEN_PTR by 1
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
-    jmp VAR_GET
+    jsr VAR_GET
+    jmp @ef_done
 
 @ef_not_var:
     ; 3. TOK_FREE (0xA0)
@@ -63,13 +77,8 @@ EVAL_FACTOR:
     bne :+
     jmp @ef_unary_plus
 :
-    ; Unexpected token -> return SCR_ACC = 0
-    lda #0
-    sta SCR_ACC_0
-    sta SCR_ACC_1
-    sta SCR_ACC_2
-    sta SCR_ACC_3
-    rts
+    ; Unexpected token -> syntax error
+    jmp @ef_err
 
 @ef_number:
     ; Advance past $C0
@@ -95,7 +104,7 @@ EVAL_FACTOR:
     bcc :+
     inc MEM_TOKEN_PTR+1
 :
-    rts
+    jmp @ef_done
 
 @ef_free:
     inc MEM_TOKEN_PTR
@@ -112,39 +121,58 @@ EVAL_FACTOR:
     lda #0
     sta SCR_ACC_2
     sta SCR_ACC_3
-    rts
+    jmp @ef_done
 
 @ef_rnd:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
+    ; Require opening parenthesis
     ldy #0
     lda (MEM_TOKEN_PTR), y
     cmp #$28
-    bne @ef_rnd_noparen
+    beq :+
+    jmp @ef_err
+:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
-@ef_rnd_noparen:
     jsr EVAL_EXPR
+    lda MEM_EXPR_ERR
+    beq :+
+    jmp @ef_done
+:
 
+    ; Require closing parenthesis
     ldy #0
     lda (MEM_TOKEN_PTR), y
     cmp #$29
-    bne @ef_rnd_close_done
+    beq :+
+    jmp @ef_err
+:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
-@ef_rnd_close_done:
+    ; Argument must be 0 or 1..65535
+    lda SCR_ACC_3
+    bpl :+
+    jmp @ef_err
+:
+    ora SCR_ACC_2
+    beq :+
+    jmp @ef_err
+:
     lda SCR_ACC_0
     ora SCR_ACC_1
-    bne @ef_rnd_nonzero
-    jmp RAND16
+    bne @ef_rnd_scaled
 
-@ef_rnd_nonzero:
+    jsr RAND16
+    jmp @ef_done
+
+@ef_rnd_scaled:
     lda SCR_ACC_0
     pha
     lda SCR_ACC_1
@@ -168,40 +196,49 @@ EVAL_FACTOR:
     lda SCR_ACC_0
     adc #1
     sta SCR_ACC_0
-    bcc :+
-    inc SCR_ACC_1
-:
+    lda SCR_ACC_1
+    adc #0
+    sta SCR_ACC_1
     lda #0
     sta SCR_ACC_2
     sta SCR_ACC_3
-    rts
+    jmp @ef_done
 
 @ef_abs:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
+    ; Require opening parenthesis
     ldy #0
     lda (MEM_TOKEN_PTR), y
     cmp #$28
-    bne @ef_abs_noparen
+    beq :+
+    jmp @ef_err
+:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
-@ef_abs_noparen:
     jsr EVAL_EXPR
+    lda MEM_EXPR_ERR
+    beq :+
+    jmp @ef_done
+:
 
+    ; Require closing parenthesis
     ldy #0
     lda (MEM_TOKEN_PTR), y
     cmp #$29
-    bne @ef_abs_close_done
+    beq :+
+    jmp @ef_err
+:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
-@ef_abs_close_done:
-    jmp ABS
+    jsr ABS
+    jmp @ef_done
 
 @ef_paren:
     inc MEM_TOKEN_PTR
@@ -209,17 +246,22 @@ EVAL_FACTOR:
     inc MEM_TOKEN_PTR+1
 :
     jsr EVAL_EXPR
+    lda MEM_EXPR_ERR
+    beq :+
+    jmp @ef_done
+:
 
     ldy #0
     lda (MEM_TOKEN_PTR), y
     cmp #$29
-    bne @ef_paren_done
+    beq :+
+    jmp @ef_err
+:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
-@ef_paren_done:
-    rts
+    jmp @ef_done
 
 @ef_unary_minus:
     inc MEM_TOKEN_PTR
@@ -227,24 +269,45 @@ EVAL_FACTOR:
     inc MEM_TOKEN_PTR+1
 :
     jsr EVAL_FACTOR
-    jmp NEG32
+    lda MEM_EXPR_ERR
+    beq :+
+    jmp @ef_done
+:
+    jsr NEG32
+    jmp @ef_done
 
 @ef_unary_plus:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
-    jmp EVAL_FACTOR
+    jsr EVAL_FACTOR
+    jmp @ef_done
+
+@ef_err:
+    lda #1
+    sta MEM_EXPR_ERR
+    lda #0
+    sta SCR_ACC_0
+    sta SCR_ACC_1
+    sta SCR_ACC_2
+    sta SCR_ACC_3
+
+@ef_done:
+    dec MEM_EXPR_DEPTH
+    rts
 
 ; ============================================================================
-; Term Evaluation (* and / with 16-bit MUL16 and DIV16)
+; Term Evaluation (*, / and % with 16-bit unsigned math)
 ; ============================================================================
 
 ; EVAL_TERM:
-; Evaluates multiplicative terms with * and / left-to-right precedence
+; Evaluates multiplicative terms with * / % and left-to-right precedence
 ; Output: SCR_ACC = 32-bit evaluated term
 EVAL_TERM:
     jsr EVAL_FACTOR
+    lda MEM_EXPR_ERR
+    bne @et_done
 
 @et_loop:
     ldy #0
@@ -253,6 +316,9 @@ EVAL_TERM:
     beq @et_mul
     cmp #'/'
     beq @et_div
+    cmp #'%'
+    beq @et_mod
+@et_done:
     rts
 
 @et_mul:
@@ -266,7 +332,12 @@ EVAL_TERM:
     inc MEM_TOKEN_PTR+1
 :
     jsr EVAL_FACTOR
-
+    lda MEM_EXPR_ERR
+    beq @et_mul_ok
+    pla
+    pla
+    rts
+@et_mul_ok:
     lda SCR_ACC_0
     sta SCR_TMP
     lda SCR_ACC_1
@@ -291,7 +362,12 @@ EVAL_TERM:
     inc MEM_TOKEN_PTR+1
 :
     jsr EVAL_FACTOR
-
+    lda MEM_EXPR_ERR
+    beq @et_div_ok
+    pla
+    pla
+    rts
+@et_div_ok:
     lda SCR_ACC_0
     sta SCR_TMP
     lda SCR_ACC_1
@@ -305,6 +381,36 @@ EVAL_TERM:
     jsr DIV16
     jmp @et_loop
 
+@et_mod:
+    lda SCR_ACC_0
+    pha
+    lda SCR_ACC_1
+    pha
+
+    inc MEM_TOKEN_PTR
+    bne :+
+    inc MEM_TOKEN_PTR+1
+:
+    jsr EVAL_FACTOR
+    lda MEM_EXPR_ERR
+    beq @et_mod_ok
+    pla
+    pla
+    rts
+@et_mod_ok:
+    lda SCR_ACC_0
+    sta SCR_TMP
+    lda SCR_ACC_1
+    sta SCR_TMP+1
+
+    pla
+    sta SCR_NUM+1
+    pla
+    sta SCR_NUM
+
+    jsr MOD16
+    jmp @et_loop
+
 ; ============================================================================
 ; Expression Evaluation (+ and - with 32-bit addition and subtraction)
 ; ============================================================================
@@ -314,6 +420,8 @@ EVAL_TERM:
 ; Output: SCR_ACC = 32-bit evaluated expression
 EVAL_EXPR:
     jsr EVAL_TERM
+    lda MEM_EXPR_ERR
+    bne @ee_done
 
 @ee_loop:
     ldy #0
@@ -322,6 +430,7 @@ EVAL_EXPR:
     beq @ee_add
     cmp #'-'
     beq @ee_sub
+@ee_done:
     rts
 
 @ee_add:
@@ -339,7 +448,14 @@ EVAL_EXPR:
     inc MEM_TOKEN_PTR+1
 :
     jsr EVAL_TERM
-
+    lda MEM_EXPR_ERR
+    beq @ee_add_ok
+    pla
+    pla
+    pla
+    pla
+    rts
+@ee_add_ok:
     lda SCR_ACC_0
     sta SCR_OP_0
     lda SCR_ACC_1
@@ -389,7 +505,14 @@ EVAL_EXPR:
     inc MEM_TOKEN_PTR+1
 :
     jsr EVAL_TERM
-
+    lda MEM_EXPR_ERR
+    beq @ee_sub_ok
+    pla
+    pla
+    pla
+    pla
+    rts
+@ee_sub_ok:
     lda SCR_ACC_0
     sta SCR_OP_0
     lda SCR_ACC_1
@@ -430,9 +553,11 @@ EVAL_EXPR:
 
 ; EVAL_COND:
 ; Evaluates boolean condition expressions with relational operators
-; Output: A = 1 (true), A = 0 (false)
+; Output: A = 1 (true), A = 0 (false); MEM_EXPR_ERR set on syntax error
 EVAL_COND:
     jsr EVAL_EXPR
+    lda MEM_EXPR_ERR
+    bne @ec_error_ret
 
     ldy #0
     lda (MEM_TOKEN_PTR), y
@@ -461,6 +586,9 @@ EVAL_COND:
 @ec_false:
     lda #0
     rts
+@ec_error_ret:
+    lda #0
+    rts
 
 @ec_relop:
     pha                 ; save operator token
@@ -479,6 +607,8 @@ EVAL_COND:
     pha
 
     jsr EVAL_EXPR
+    lda MEM_EXPR_ERR
+    bne @ec_relop_unwind
 
     lda SCR_ACC_0
     sta SCR_OP_0
@@ -514,6 +644,15 @@ EVAL_COND:
     beq @ec_op_lte
     cmp #TOK_GTE
     beq @ec_op_gte
+    lda #0
+    rts
+
+@ec_relop_unwind:
+    pla
+    pla
+    pla
+    pla
+    pla
     lda #0
     rts
 

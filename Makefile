@@ -1,5 +1,7 @@
 .DEFAULT_GOAL := help
 
+MOJAVE ?= $(shell command -v mojave 2>/dev/null || command -v mojave-tty 2>/dev/null || echo mojave)
+
 .PHONY: help build run test clean
 
 help: ## Show this help message
@@ -12,10 +14,10 @@ build: ## Assemble PBasic binary
 	@.make/build.sh
 
 run: build ## Run PBasic in Mojave simulator
-	@mojave --machine m6502 --load-bin bin/pbasic.bin@0000
+	@$(MOJAVE) --machine m6502 --load-bin bin/pbasic.bin@0000
 
 test: build ## Run verification and test suite
 	@.make/test.sh
 
 clean: ## Remove build artifacts
-	@rm -rf bin/pbasic.bin bin/*.lst /tmp/pbasic_*.s /tmp/pbasic_*.o
+	@rm -rf bin/pbasic.bin bin/*.lst /tmp/pbasic_*.s /tmp/pbasic_*.o /tmp/pbasic_*.map

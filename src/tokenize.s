@@ -23,6 +23,9 @@ TOKENIZE:
     lda #>MEM_TOKEN_BUF
     sta SCR_PTR2+1
 
+    lda #0
+    sta MEM_TOK_ERR
+
 @tok_loop:
     ldy #0
     lda (SCR_PTR), y
@@ -217,6 +220,13 @@ TOKENIZE:
 @tok_check_variable:
     ldy #0
     lda (SCR_PTR), y
+    cmp #'a'
+    bcc @tcv_folded
+    cmp #'z'+1
+    bcs @tcv_folded
+    sec
+    sbc #32
+@tcv_folded:
     cmp #'A'
     bcc @tok_fallback
     cmp #'Z'+1
@@ -335,14 +345,30 @@ MATCH_KEYWORD:
 @mk_loop:
     lda (SCR_WORK), y
     beq @mk_matched_word
-    cmp (SCR_PTR), y
+    sta SCR_TMP
+    lda (SCR_PTR), y
+    cmp #'a'
+    bcc @mk_cmp
+    cmp #'z'+1
+    bcs @mk_cmp
+    sec
+    sbc #32
+@mk_cmp:
+    cmp SCR_TMP
     bne @mk_failed
     iny
     jmp @mk_loop
 
 @mk_matched_word:
-    ; Boundary check: next character in input must NOT be 'A'..'Z'
+    ; Boundary check: next character in input must NOT be a letter
     lda (SCR_PTR), y
+    cmp #'a'
+    bcc @mk_bound
+    cmp #'z'+1
+    bcs @mk_bound
+    sec
+    sbc #32
+@mk_bound:
     cmp #'A'
     bcc @mk_success
     cmp #'Z'+1
@@ -429,14 +455,30 @@ PARSE_NUMBER:
     lda SCR_NUM+1
     rol a
     sta SCR_TMP+1
+    bcc @pn_mul2_ok
+    lda #1
+    sta MEM_TOK_ERR
+@pn_mul2_ok:
 
     ; SCR_NUM = SCR_NUM * 8
     asl SCR_NUM
     rol SCR_NUM+1
+    bcc @pn_shl1_ok
+    lda #1
+    sta MEM_TOK_ERR
+@pn_shl1_ok:
     asl SCR_NUM
     rol SCR_NUM+1
+    bcc @pn_shl2_ok
+    lda #1
+    sta MEM_TOK_ERR
+@pn_shl2_ok:
     asl SCR_NUM
     rol SCR_NUM+1
+    bcc @pn_shl3_ok
+    lda #1
+    sta MEM_TOK_ERR
+@pn_shl3_ok:
 
     ; SCR_NUM = (SCR_NUM * 8) + (SCR_TMP * 2) = * 10
     clc
@@ -446,15 +488,23 @@ PARSE_NUMBER:
     lda SCR_NUM+1
     adc SCR_TMP+1
     sta SCR_NUM+1
+    bcc @pn_add2_ok
+    lda #1
+    sta MEM_TOK_ERR
+@pn_add2_ok:
 
     ; SCR_NUM = SCR_NUM + digit
     clc
     lda SCR_NUM
     adc SCR_WORK_3
     sta SCR_NUM
-    bcc :+
-    inc SCR_NUM+1
-:
+    lda SCR_NUM+1
+    adc #0
+    sta SCR_NUM+1
+    bcc @pn_addd_ok
+    lda #1
+    sta MEM_TOK_ERR
+@pn_addd_ok:
     inc SCR_PTR
     bne @pn_loop
     inc SCR_PTR+1

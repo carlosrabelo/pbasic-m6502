@@ -26,17 +26,29 @@ DO_LET:
     ldy #0
     lda (MEM_TOKEN_PTR), y
     cmp #'='
-    beq :+
+    beq @let_eq_ok
     pla
     jmp REPL_SYNTAX_ERROR
-:
+@let_eq_ok:
     inc MEM_TOKEN_PTR
     bne :+
     inc MEM_TOKEN_PTR+1
 :
     ; 4. Evaluate expression into SCR_ACC
+    lda #0
+    sta MEM_EXPR_ERR
     jsr EVAL_EXPR
-
+    lda MEM_EXPR_ERR
+    beq @let_expr_ok
+    pla
+    jmp REPL_SYNTAX_ERROR
+@let_expr_ok:
+    jsr CHECK_EOL
+    cmp #0
+    beq @let_eol_ok
+    pla
+    jmp REPL_SYNTAX_ERROR
+@let_eol_ok:
     ; 5. Store result to variable
     pla                  ; variable token
     jsr VAR_SET

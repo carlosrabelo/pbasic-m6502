@@ -4,7 +4,7 @@
 
 .segment "CODE"
 
-.export REPL_DISPATCH, REPL_SYNTAX_ERROR, CMD_JUMP_TABLE
+.export REPL_DISPATCH, REPL_SYNTAX_ERROR, REPL_UNDEFINED_LINE, CMD_JUMP_TABLE
 
 REPL_SYNTAX_ERROR:
     lda #<MSG_ERROR
@@ -12,9 +12,35 @@ REPL_SYNTAX_ERROR:
     lda #>MSG_ERROR
     sta SCR_PTR+1
     jsr PRINT_STR
+    jmp REPL_CLEAR_STATE
+
+REPL_UNDEFINED_LINE:
+    lda #<MSG_UNDEFINED_LINE
+    sta SCR_PTR
+    lda #>MSG_UNDEFINED_LINE
+    sta SCR_PTR+1
+    jsr PRINT_STR
+
+REPL_CLEAR_STATE:
     lda #0
     sta MEM_RUN_FLAG
+    sta MEM_GOSUB_SP
+    sta MEM_EXPR_DEPTH
+    sta MEM_EXPR_ERR
+    sta MEM_TOK_ERR
     jmp REPL
+
+; CHECK_EOL:
+; Output: A = 0 if MEM_TOKEN_PTR points to 0x00, A = 1 otherwise
+CHECK_EOL:
+    ldy #0
+    lda (MEM_TOKEN_PTR), y
+    beq @ok
+    lda #1
+    rts
+@ok:
+    lda #0
+    rts
 
 REPL_DISPATCH:
     ldy #0
@@ -68,6 +94,25 @@ REPL_DISPATCH:
     jmp RUN_NEXT
 
 @disp_line_store:
+    ; Numbered line entry is only valid in interactive mode
+    lda MEM_RUN_FLAG
+    bne @disp_syntax_err
+
+    ; Reject line number 0
+    lda MEM_TOKEN_BUF+1
+    ora MEM_TOKEN_BUF+2
+    beq @disp_syntax_err
+
+    ; Non-empty body must begin with a valid command token
+    lda MEM_TOKEN_BUF+3
+    beq @disp_line_store_ok
+    cmp #TOK_FREE
+    beq @disp_line_store_ok
+    cmp #$80
+    bcc @disp_syntax_err
+    cmp #$8D
+    bcs @disp_syntax_err
+@disp_line_store_ok:
     jsr LINE_STORE
     jmp REPL
 

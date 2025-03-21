@@ -8,6 +8,7 @@
 80 PRINT "A - B = "; A - B
 90 PRINT "A * B = "; A * B
 100 PRINT "A / B = "; A / B
+105 PRINT "A % B = "; A % B
 110 LET C = -50
 120 PRINT "C = "; C
 130 PRINT "ABS(C) = "; ABS(C)

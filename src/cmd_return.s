@@ -7,6 +7,10 @@
 .export DO_RETURN
 
 DO_RETURN:
+    jsr CHECK_EOL
+    cmp #0
+    bne @return_syntax_err
+
     lda MEM_GOSUB_SP
     bne :+
     jmp REPL_SYNTAX_ERROR
@@ -32,3 +36,6 @@ DO_RETURN:
     sta MEM_LINE_PTR+1
 
     jmp RUN_NEXT
+
+@return_syntax_err:
+    jmp REPL_SYNTAX_ERROR

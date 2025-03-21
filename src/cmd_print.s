@@ -11,38 +11,42 @@ PRINT_SUPPRESS: .byte 0
 DO_PRINT:
     lda #0
     sta PRINT_SUPPRESS   ; Newline suppression flag (0 = emit, 1 = suppress)
+    sta MEM_EXPR_ERR
 
 @dp_loop:
     ldy #0
     lda (MEM_TOKEN_PTR), y
-    bne :+
-    jmp @dp_done
-:
-    ; Semicolon ';'
+    beq @dp_done
     cmp #';'
-    bne :+
-    jmp @dp_semicolon
-:
-    ; Comma ','
+    beq @dp_semicolon
     cmp #','
-    bne :+
-    jmp @dp_comma
-:
+    beq @dp_comma
+
     ; Item being printed: clear suppress flag
     pha
     lda #0
     sta PRINT_SUPPRESS
     pla
 
-    ; String literal 0xC1
     cmp #TOK_STRING
-    bne :+
-    jmp @dp_string
-:
+    beq @dp_string
+
     ; Arithmetic / variable expression
     jsr EVAL_EXPR
+    lda MEM_EXPR_ERR
+    bne @dp_syntax_err
     jsr PRINT_NUMBER
-    jmp @dp_loop
+    jmp @dp_after_item
+
+@dp_after_item:
+    ldy #0
+    lda (MEM_TOKEN_PTR), y
+    beq @dp_done
+    cmp #';'
+    beq @dp_semicolon
+    cmp #','
+    beq @dp_comma
+    jmp @dp_syntax_err
 
 @dp_semicolon:
     inc MEM_TOKEN_PTR
@@ -58,15 +62,14 @@ DO_PRINT:
     bne :+
     inc MEM_TOKEN_PTR+1
 :
+    lda #0
+    sta PRINT_SUPPRESS
     ldx #8
 @dp_spaces:
     lda #' '
     jsr OUTCHAR
     dex
     bne @dp_spaces
-
-    lda #1
-    sta PRINT_SUPPRESS
     jmp @dp_loop
 
 @dp_string:
@@ -95,7 +98,7 @@ DO_PRINT:
     bne :+
     inc MEM_TOKEN_PTR+1
 :
-    jmp @dp_loop
+    jmp @dp_after_item
 
 @dp_done:
     lda PRINT_SUPPRESS
@@ -109,3 +112,6 @@ DO_PRINT:
 
 @dp_run_next:
     jmp RUN_NEXT
+
+@dp_syntax_err:
+    jmp REPL_SYNTAX_ERROR

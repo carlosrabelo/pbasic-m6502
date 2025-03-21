@@ -8,7 +8,7 @@ Integer BASIC interpreter for the MOS 6502 microprocessor.
 - Compact memory footprint fitting entirely within 64 KiB of address space
 - Interactive REPL with prompt, line editing, and syntax error reporting
 - Comprehensive command set including LET, PRINT, IF, GOTO, GOSUB, RETURN, INPUT, LIST, RUN, NEW, FREE, REM, END, and EXIT
-- 32-bit signed integer arithmetic for expressions and variable storage
+- 32-bit signed addition/subtraction for expressions and variable storage, with 16-bit multiplication, division, and modulo (`%`)
 - Built-in mathematical and utility functions including ABS and pseudo-random numbers via RND
 - Efficient linked-list program memory manager with dynamic line insertion and deletion
 - Headless execution and verification support via the Mojave m6502 emulator
@@ -16,7 +16,7 @@ Integer BASIC interpreter for the MOS 6502 microprocessor.
 ## Prerequisites
 
 - **cc65** (`ca65` and `ld65`) — required to assemble and link source files; install via `apt install cc65`
-- **mojave** — optional emulator required to run and test; install from [Mojave](https://github.com/carlos/mojave)
+- **mojave** — optional emulator required to run and test; install from [Mojave](https://github.com/carlos/mojave) (scripts fall back to `mojave-tty` when `mojave` is not available)
 
 ## Installation
 

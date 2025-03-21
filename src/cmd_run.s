@@ -7,6 +7,10 @@
 .export DO_RUN, RUN_NEXT, RUN_END
 
 DO_RUN:
+    jsr CHECK_EOL
+    cmp #0
+    bne @drun_syntax_err
+
     ; 1. Check if program is empty: next pointer at MEM_PROG_START
     lda MEM_PROG_START
     ora MEM_PROG_START+1
@@ -42,6 +46,9 @@ DO_RUN:
 
     jmp REPL_DISPATCH
 
+@drun_syntax_err:
+    jmp REPL_SYNTAX_ERROR
+
 RUN_NEXT:
     ; Check break condition
     jsr CHECK_BREAK
@@ -51,6 +58,7 @@ RUN_NEXT:
     ; Break detected
     lda #0
     sta MEM_RUN_FLAG
+    sta MEM_GOSUB_SP
     jmp REPL
 
 @rn_no_break:
@@ -87,4 +95,5 @@ RUN_NEXT:
 RUN_END:
     lda #0
     sta MEM_RUN_FLAG
+    sta MEM_GOSUB_SP
     jmp REPL

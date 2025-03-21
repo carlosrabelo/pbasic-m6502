@@ -7,7 +7,13 @@
 .export DO_IF
 
 DO_IF:
+    lda #0
+    sta MEM_EXPR_ERR
     jsr EVAL_COND
+    tax
+    lda MEM_EXPR_ERR
+    bne @dif_syntax_err
+    txa
     cmp #0
     bne :+
     jmp @dif_false
@@ -24,6 +30,9 @@ DO_IF:
 :
     ldy #0
     lda (MEM_TOKEN_PTR), y
+
+    cmp #TOK_NUMBER
+    beq @dif_goto
 
     cmp #TOK_FREE
     beq @dif_free
@@ -49,6 +58,9 @@ DO_IF:
     lda CMD_JUMP_TABLE+1, x
     sta SCR_PTR+1
     jmp (SCR_PTR)
+
+@dif_goto:
+    jmp DO_GOTO
 
 @dif_free:
     inc MEM_TOKEN_PTR

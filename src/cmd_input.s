@@ -67,6 +67,15 @@ DO_INPUT:
     bne :+
     inc MEM_TOKEN_PTR+1
 :
+
+    ; Statement must end after the variable token
+    jsr CHECK_EOL
+    cmp #0
+    beq @di_eol_ok
+    pla
+    jmp REPL_SYNTAX_ERROR
+@di_eol_ok:
+
     ; 4. Read user input line into MEM_INPUT_BUF
     jsr READ_LINE
 
@@ -110,6 +119,7 @@ DO_INPUT:
     sta SCR_ACC_1
     sta SCR_ACC_2
     sta SCR_ACC_3
+    sta SCR_TLEN         ; digit count
 
 @di_digit_loop:
     ldy #0
@@ -123,6 +133,7 @@ DO_INPUT:
     sbc #'0'
     pha                  ; stack: [var_token, sign_flag, digit]
 
+    inc SCR_TLEN
     inc SCR_PTR
     bne :+
     inc SCR_PTR+1
@@ -188,6 +199,28 @@ DO_INPUT:
     jmp @di_digit_loop
 
 @di_digits_done:
+    lda SCR_TLEN
+    bne @di_have_digits
+    jmp @di_bad_input
+
+@di_have_digits:
+    ; Skip trailing spaces
+@di_trailing_spaces:
+    ldy #0
+    lda (SCR_PTR), y
+    cmp #' '
+    bne @di_check_end
+    inc SCR_PTR
+    bne :+
+    inc SCR_PTR+1
+:
+    jmp @di_trailing_spaces
+
+@di_check_end:
+    ldy #0
+    lda (SCR_PTR), y
+    bne @di_bad_input
+
     pla                  ; pop sign_flag
     cmp #0
     beq @di_store_val
@@ -204,3 +237,8 @@ DO_INPUT:
 
 @di_run_next:
     jmp RUN_NEXT
+
+@di_bad_input:
+    pla                  ; discard sign_flag
+    pla                  ; discard var_token
+    jmp REPL_SYNTAX_ERROR

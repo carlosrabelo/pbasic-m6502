@@ -20,9 +20,15 @@ main:
     lda #>PROG_LIMIT
     sta MEM_PROG_LIMIT+1
 
-    ; 3. Initial execution mode (REPL mode = 0)
+    ; 3. Initial execution mode (REPL mode = 0) and runtime state
     lda #0
     sta MEM_RUN_FLAG
+    sta MEM_GOSUB_SP
+    sta MEM_EXPR_ERR
+    sta MEM_EXPR_DEPTH
+    sta MEM_TOK_ERR
+    sta MEM_LINE_PTR
+    sta MEM_LINE_PTR+1
 
     ; 4. Default PRNG seed (12345 = $3039)
     lda #<$3039

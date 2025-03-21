@@ -7,6 +7,10 @@
 .export DO_FREE
 
 DO_FREE:
+    jsr CHECK_EOL
+    cmp #0
+    bne @dfree_syntax_err
+
     sec
     lda MEM_PROG_LIMIT
     sbc MEM_PROG_END
@@ -27,3 +31,6 @@ DO_FREE:
 
 @dfree_run_next:
     jmp RUN_NEXT
+
+@dfree_syntax_err:
+    jmp REPL_SYNTAX_ERROR
